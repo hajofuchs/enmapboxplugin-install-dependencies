@@ -5,8 +5,9 @@ Installs the Python packages required by the [EnMAP-Box](https://enmap-box.readt
 
 The packages are installed with `pip --target` into the active QGIS user profile
 (`<profile>/python/dependencies/<python version>`, the folder also used by the QPIP plugin).
-A small managed block in QGIS's `startup.py` puts this folder on the Python path at every
-QGIS start. No plugin code is changed.
+A small managed block in QGIS's `startup.py` adds this folder at the end of the Python path at
+every QGIS start, so packages that QGIS ships itself keep priority. No plugin code is changed.
+Running the script again updates an existing block.
 
 | Script | Installs |
 |---|---|
@@ -30,7 +31,7 @@ script=r"C:/Users/you/Downloads/install_qgis_dependencies_base.py"; exec(open(sc
 script=r"C:/Users/you/Downloads/install_qgis_dependencies.py"; exec(open(script,encoding="utf-8").read()); main(["--plugin","enmap-box-full-cpu"])
 ```
 
-**OSGeo4W Shell** (Windows) or terminal, as a normal user:
+**OSGeo4W Shell** (Windows), `python-qgis-ltr.bat` or a terminal, as a normal user:
 
 ```bat
 python install_qgis_dependencies_base.py

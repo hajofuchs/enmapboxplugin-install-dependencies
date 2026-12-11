@@ -229,14 +229,14 @@ def profile_dir(profile: str, profiles_path: Optional[str]) -> Path:
         return Path(profiles_path) / profile
 
     # Prefer the live QGIS profile when available (script run from the console).
-    try:
+    # Without a running QGIS, qgisSettingsDirPath() returns a path derived from
+    # the Python executable, not the real profile, so it is only used in QGIS.
+    if running_inside_qgis():
         from qgis.core import QgsApplication  # type: ignore
 
         settings_dir = QgsApplication.qgisSettingsDirPath()
         if settings_dir:
             return Path(settings_dir)
-    except Exception:  # pragma: no cover - QGIS not importable outside QGIS
-        pass
 
     return default_profiles_root() / profile
 
@@ -299,8 +299,10 @@ else:
     # Fallback: path that was current when install_qgis_dependencies_base.py was run.
     _deps = {deps_path!r}
 
+# Appended, so packages that QGIS ships (numpy, scipy, pandas, ...) keep priority
+# over copies pip installed here as dependencies.
 if _os.path.isdir(_deps) and _deps not in _sys.path:
-    _sys.path.insert(0, _deps)
+    _sys.path.append(_deps)
 
 # netCDF4 >= 1.7 (the first release with Python 3.12/Windows wheels) is compiled
 # with numpy 2.x Cython headers. QGIS 3.40.x ships numpy 1.26.4 (1.x), so the
@@ -536,11 +538,15 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
 
 
 def running_inside_qgis() -> bool:
-    """True when executed from the QGIS Python Console (qgis importable)."""
-    try:
-        import qgis.core  # type: ignore  # noqa: F401
+    """True when executed inside a running QGIS (e.g. from the QGIS Python Console).
 
-        return True
+    Being able to import ``qgis.core`` is not enough: ``python-qgis-ltr.bat`` and
+    similar launchers make it importable without a running QGIS application.
+    """
+    try:
+        from qgis.core import QgsApplication  # type: ignore
+
+        return QgsApplication.instance() is not None
     except Exception:  # pragma: no cover - qgis not importable outside QGIS
         return False
 
@@ -569,7 +575,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     # (useful when the script is run from the QGIS Python Console).
     target_str = str(target)
     if target_str not in sys.path:
-        sys.path.insert(0, target_str)
+        sys.path.append(target_str)
 
     if ok:
         print("\nDone. Restart QGIS so every plugin picks up the new packages.")
@@ -589,5 +595,9 @@ def main(argv: Optional[List[str]] = None) -> int:
 # importable in the running session right away. Restart QGIS once so every
 # plugin also picks them up.
 # --------------------------------------------------------------------------- #
-if __name__ == "__main__" and not running_inside_qgis():
-    raise SystemExit(main())
+if __name__ == "__main__":
+    if running_inside_qgis():
+        # exec()'d in the QGIS Python Console: installing is started by calling main().
+        print("Installer loaded. Start the installation with e.g. main([])")
+    else:
+        raise SystemExit(main())
